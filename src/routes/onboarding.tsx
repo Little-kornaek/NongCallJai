@@ -1,0 +1,188 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { MascotIcon } from "@/components/MascotIcon";
+import { useState } from "react";
+import { toast } from "sonner";
+import { mvpApi } from "@/lib/mvp-api";
+
+export const Route = createFileRoute("/onboarding")({
+  component: OnboardingPage,
+});
+
+function OnboardingPage() {
+  const navigate = useNavigate();
+  const customer = mvpApi.getStoredCustomer();
+  const [name, setName] = useState("สมชาย วงศ์สุวรรณ");
+  const [nickname, setNickname] = useState("คุณตาชาย");
+  const [phone, setPhone] = useState("081-234-5678");
+  const [relationship, setRelationship] = useState("คุณตา");
+  const [age, setAge] = useState("75");
+  const [note, setNote] = useState(
+    "ชอบให้โทรช่วงเช้า ใช้น้ำเสียงอ่อนโยน และส่งสรุปให้ครอบครัวผ่าน LINE",
+  );
+  const [consentGranted, setConsentGranted] = useState(true);
+  const [loading, setLoading] = useState(false);
+
+  const finish = async () => {
+    if (!customer) {
+      toast.error("กรุณาสมัครแพ็กเกจก่อนกรอกข้อมูลผู้สูงอายุ");
+      navigate({ to: "/checkout" });
+      return;
+    }
+    if (!name.trim() || !phone.trim() || !relationship.trim() || !age.trim()) {
+      toast.error("กรุณากรอกข้อมูลให้ครบถ้วน");
+      return;
+    }
+    setLoading(true);
+    try {
+      await mvpApi.submitServiceRequest({
+        customerId: customer.id,
+        name,
+        nickname,
+        phone,
+        relationship,
+        note: `อายุ: ${age} ปี\nNote: ${note}`,
+        consentGranted,
+      });
+      toast.success("บันทึกข้อมูลสำหรับตั้งค่าบริการแล้ว");
+      navigate({ to: "/line-connect" });
+    } catch (error) {
+      toast.error("เกิดข้อผิดพลาดในการบันทึกข้อมูล");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <main className="vm-public-shell px-5 py-8 md:px-10">
+      <div className="mx-auto max-w-[1180px]">
+        <section className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+          <div className="rounded-[2rem] vm-glass p-6 md:p-8">
+            <span className="vm-pill">
+              <MascotIcon variant="heart" size="1.1rem" />
+              Service onboarding
+            </span>
+            <h1 className="mt-5 text-4xl font-extrabold">ส่งข้อมูลให้ทีมตั้งค่า Botnoi Voicebot</h1>
+            <p className="mt-3 text-sm leading-7 text-muted-foreground">
+              เว็บเก็บเฉพาะข้อมูลที่จำเป็นสำหรับสมัครบริการและ mapping การตั้งค่า ส่วน schedule
+              โทรและ script จะจัดการใน Botnoi dashboard โดยทีมที่รับผิดชอบ
+            </p>
+            <div className="mt-8 grid gap-4">
+              {[
+                "ผู้สูงอายุไม่จำเป็นต้องใช้ LINE",
+                "ครอบครัวรับ feedback ผ่าน LINE OA",
+                "ไม่แสดง transcript หรือ audio บนเว็บครอบครัว",
+                "ไม่วินิจฉัย ไม่สั่งยา และไม่ปรับยา",
+              ].map((item) => (
+                <div key={item} className="flex items-center gap-3 rounded-2xl bg-white/70 p-3">
+                  <MascotIcon variant="check" size="1.5rem" />
+                  <span className="text-sm font-bold">{item}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-[2rem] vm-glass p-6 md:p-8">
+            <div className="grid gap-5 md:grid-cols-2">
+              <Field label="ชื่อ-นามสกุลผู้สูงอายุ" value={name} onChange={setName} />
+              <Field label="ชื่อเล่น/คำเรียก" value={nickname} onChange={setNickname} />
+              <Field label="เบอร์โทรผู้สูงอายุ" value={phone} onChange={setPhone} />
+              <SelectField
+                label="ความสัมพันธ์"
+                value={relationship}
+                onChange={setRelationship}
+                options={["คุณตา", "คุณยาย", "คุณปู่", "คุณย่า"]}
+              />
+              <Field label="อายุของผู้สูงอายุ" value={age} onChange={setAge} />
+            </div>
+
+            <label className="mt-6 block">
+              <span className="flex items-center gap-2 text-sm font-bold">
+                <MascotIcon variant="user" size="1.2rem" />
+                Note สำหรับทีมตั้งค่า
+              </span>
+              <textarea
+                value={note}
+                onChange={(event) => setNote(event.target.value)}
+                rows={5}
+                className="mt-2 w-full rounded-2xl border bg-white/80 px-4 py-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+              />
+            </label>
+
+            <label className="mt-5 flex items-start gap-3 rounded-2xl border bg-white/70 p-4">
+              <input
+                type="checkbox"
+                checked={consentGranted}
+                onChange={(event) => setConsentGranted(event.target.checked)}
+                className="mt-1"
+              />
+              <span className="text-sm leading-6 text-muted-foreground">
+                ครอบครัวยืนยันว่าได้รับความยินยอมในการใช้บริการโทรถามไถ่และส่งสรุปให้ครอบครัวผ่าน
+                LINE OA
+              </span>
+            </label>
+
+            <button onClick={finish} disabled={loading} className="vm-primary-btn mt-8 w-full">
+              {loading ? "กำลังบันทึก..." : "บันทึกและไปเชื่อม LINE OA"}
+            </button>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Field({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="flex items-center gap-2 text-sm font-bold">
+        <MascotIcon variant="user" size="1.2rem" />
+        {label}
+      </span>
+      <input
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2 w-full rounded-2xl border bg-white/80 px-4 py-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+      />
+    </label>
+  );
+}
+
+function SelectField({
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: string[];
+}) {
+  return (
+    <label className="block">
+      <span className="flex items-center gap-2 text-sm font-bold">
+        <MascotIcon variant="user" size="1.2rem" />
+        {label}
+      </span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2 w-full rounded-2xl border bg-white/80 px-4 py-3 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+      >
+        {options.map((opt) => (
+          <option key={opt} value={opt}>
+            {opt}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
